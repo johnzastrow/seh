@@ -8,6 +8,7 @@ import structlog
 from seh.db.repositories.power import PowerFlowRepository, PowerRepository
 from seh.sync.strategies.base import BaseSyncStrategy
 from seh.sync.v2_fields import site_local
+from seh.utils.exceptions import APIError
 
 logger = structlog.get_logger(__name__)
 
@@ -120,6 +121,12 @@ class PowerSyncStrategy(BaseSyncStrategy):
             }
             PowerFlowRepository(self.session).upsert(db_data)
 
-        except Exception as e:
+        except APIError as e:
             # Power flow is optional (Advanced Monitoring on some plans); never fail the sync.
+            # A 403 means the API plan does not include it, which is expected, not a fault.
+            if e.status_code == 403:
+                logger.info("Power flow not available on this API plan", site_id=site_id)
+            else:
+                logger.warning("Power flow sync failed", site_id=site_id, error=str(e))
+        except Exception as e:
             logger.warning("Power flow sync failed", site_id=site_id, error=str(e))
