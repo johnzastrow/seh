@@ -1125,6 +1125,10 @@ def sync(ctx: click.Context, full: bool, sites_str: str | None, verbose: bool) -
         )
         raise SystemExit(1) from None
 
+    # A site with errors is a failed sync: exit non-zero so cron and monitoring see it.
+    if success_count < len(results):
+        raise SystemExit(1)
+
 
 @cli.command(help=STATUS_HELP)
 @click.option(
