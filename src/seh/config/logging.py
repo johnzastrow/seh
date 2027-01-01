@@ -3,6 +3,7 @@
 import html
 import logging
 import smtplib
+import ssl
 import sys
 import time
 from dataclasses import dataclass, field
@@ -209,12 +210,16 @@ class EmailNotifier:
             if html_body:
                 msg.attach(MIMEText(html_body, "html"))
 
-            # Connect and send
+            # Connect and send. The default context verifies the server's certificate
+            # and hostname, so the password is never sent to an unverified server.
+            context = ssl.create_default_context()
             if self.settings.smtp_use_tls:
                 server = smtplib.SMTP(self.settings.smtp_host, self.settings.smtp_port)
-                server.starttls()
+                server.starttls(context=context)
             else:
-                server = smtplib.SMTP_SSL(self.settings.smtp_host, self.settings.smtp_port)
+                server = smtplib.SMTP_SSL(
+                    self.settings.smtp_host, self.settings.smtp_port, context=context
+                )
 
             if self.settings.smtp_username and self.settings.smtp_password:
                 password = self.settings.smtp_password.get_secret_value()
