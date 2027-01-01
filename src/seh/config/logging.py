@@ -1,5 +1,6 @@
 """Logging configuration using structlog with operation tracking and email notifications."""
 
+import html
 import logging
 import smtplib
 import sys
@@ -267,7 +268,7 @@ class EmailNotifier:
             row_color = "#f0f0f0" if s.success else "#ffcccc"
             rows.append(
                 f'<tr style="background-color: {row_color}">'
-                f"<td>{s.data_type}{site_str}</td>"
+                f"<td>{html.escape(s.data_type)}{site_str}</td>"
                 f"<td>{s.records_processed}</td>"
                 f"<td>{len(s.errors)}</td>"
                 f'<td>{"OK" if s.success else "FAILED"}</td>'
@@ -279,7 +280,10 @@ class EmailNotifier:
             error_rows = []
             for data_type, site_id, error in summary.all_errors:
                 site_str = f" (site {site_id})" if site_id else ""
-                error_rows.append(f"<li><strong>{data_type}{site_str}:</strong> {error}</li>")
+                error_rows.append(
+                    f"<li><strong>{html.escape(data_type)}{site_str}:</strong> "
+                    f"{html.escape(error)}</li>"
+                )
             error_html = f'<h3>Errors</h3><ul>{"".join(error_rows)}</ul>'
 
         return f"""
