@@ -78,3 +78,18 @@ def test_notify_on_error_false_suppresses_mail(monkeypatch, sent):
 
     assert result.exit_code == 1
     assert sent == []
+
+
+@pytest.mark.parametrize(("setting", "expected_mails"), [("true", 1), ("false", 0)])
+def test_crash_mail_follows_notify_on_error(monkeypatch, sent, setting, expected_mails):
+    monkeypatch.setenv("SEH_NOTIFY_ON_ERROR", setting)
+
+    async def crash(self, site_id, full=False):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(SyncOrchestrator, "sync_site", crash)
+    result = CliRunner().invoke(cli, ["sync", "--sites", "1"])
+
+    assert result.exit_code == 1
+    assert "Sync failed" in result.output
+    assert len(sent) == expected_mails
