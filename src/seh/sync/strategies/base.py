@@ -14,6 +14,19 @@ from seh.utils.exceptions import APIError
 logger = structlog.get_logger(__name__)
 
 
+def is_window_rejection(error: Exception) -> bool:
+    """True if SolarEdge rejected the request's time window (HTTP 400, "maximum window of ...").
+
+    Unlike a 400 for a data type the site does not have, this is a fault in the request and
+    must be reported as a failure.
+    """
+    return (
+        isinstance(error, APIError)
+        and error.status_code == 400
+        and "maximum window" in str(error).lower()
+    )
+
+
 class BaseSyncStrategy(ABC):
     """Base class for data type sync strategies."""
 
@@ -106,9 +119,14 @@ class BaseSyncStrategy(ABC):
         """Record a skip for endpoints this site or API plan does not offer.
 
         SolarEdge answers 403 for endpoints outside the account's API tier and 400/404 for
-        data a site does not have. Returns True if the error was handled as a skip.
+        data a site does not have. A 400 rejecting the request window is not such a case and
+        is never skipped. Returns True if the error was handled as a skip.
         """
         if isinstance(error, APIError) and error.status_code in (400, 403, 404):
+            if is_window_rejection(error):
+                # A request we sent was too large. The data exists; skipping it would hide a
+                # broken sync behind a "skipped" status (the December 2026 outage).
+                return False
             logger.info(
                 "Data type not available for site",
                 site_id=site_id,
