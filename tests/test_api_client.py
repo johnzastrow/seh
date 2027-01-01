@@ -112,8 +112,8 @@ class TestTimeHelpers:
     @pytest.mark.parametrize(
         ("resolution", "span", "expected_windows"),
         [
-            ("QUARTER_HOUR", timedelta(days=20), 3),
-            ("QUARTER_HOUR", timedelta(days=7), 1),
+            ("QUARTER_HOUR", timedelta(days=5), 10),
+            ("QUARTER_HOUR", timedelta(hours=12), 1),
             ("HOUR", timedelta(hours=30), 2),
             ("DAY", timedelta(days=365), 14),
             ("YEAR", timedelta(days=3000), 1),
@@ -275,10 +275,10 @@ class TestEndpoints:
 
     async def test_get_power_splits_long_range_and_merges_values(self, settings):
         start = datetime(2026, 10, 1, tzinfo=UTC)
-        end = start + timedelta(days=10)
+        end = start + timedelta(hours=20)
         api = Api(
-            series(("2026-10-01T00:00:00Z", 1.0), ("2026-10-08T00:00:00Z", 2.0)),
-            series(("2026-10-08T00:00:00Z", 3.0), ("2026-10-09T00:00:00Z", None)),
+            series(("2026-10-01T00:00:00Z", 1.0), ("2026-10-01T12:00:00Z", 2.0)),
+            series(("2026-10-01T12:00:00Z", 3.0), ("2026-10-01T13:00:00Z", None)),
         )
         async with make_client(settings, api) as client:
             values = await client.get_power(111, start, end)
@@ -288,13 +288,13 @@ class TestEndpoints:
         assert first["resolution"] == ["QUARTER_HOUR"]
         assert first["unit"] == ["W"]
         assert first["from"] == ["2026-10-01T00:00:00Z"]
-        assert first["to"] == second["from"] == ["2026-10-08T00:00:00Z"]
-        assert second["to"] == ["2026-10-11T00:00:00Z"]
+        assert first["to"] == second["from"] == ["2026-10-01T12:00:00Z"]
+        assert second["to"] == ["2026-10-01T20:00:00Z"]
         # Boundary point de-duplicated (later window wins); order by time; None kept.
         assert [(v["timestamp"], v["value"]) for v in values] == [
             ("2026-10-01T00:00:00Z", 1.0),
-            ("2026-10-08T00:00:00Z", 3.0),
-            ("2026-10-09T00:00:00Z", None),
+            ("2026-10-01T12:00:00Z", 3.0),
+            ("2026-10-01T13:00:00Z", None),
         ]
 
     async def test_get_energy_uses_day_resolution_in_wh(self, settings):

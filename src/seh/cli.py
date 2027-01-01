@@ -265,7 +265,7 @@ Fetch one V2 resource and print the raw JSON response.
 
 PATH is relative to the V2 base URL. "{site}" in PATH is replaced with --site
 (default: the first ID in SEH_SITE_IDS). Time ranges are not split, so stay
-within SolarEdge's limits (QUARTER_HOUR 1 week, HOUR 24 hours, DAY 1 month)
+within SolarEdge's limits (QUARTER_HOUR 12 hours, HOUR 24 hours, DAY 1 month)
 and give from/to as UTC instants.
 
 The JSON goes to stdout (or --output); status messages go to stderr, so the

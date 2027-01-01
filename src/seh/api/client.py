@@ -2,9 +2,10 @@
 
 Authenticates with OAuth2 bearer tokens (see seh.api.auth), sends time ranges as UTC
 ISO-8601 instants, and splits long ranges into the largest windows SolarEdge accepts for
-each resolution (verified against the live API, 2026-10-12):
+each resolution (verified against the live API, 2026-10-12; QUARTER_HOUR lowered by
+SolarEdge from 1 week to 12 hours, seen 2026-12-29):
 
-    QUARTER_HOUR: 1 week    HOUR: 24 hours    DAY: 1 month
+    QUARTER_HOUR: 12 hours    HOUR: 24 hours    DAY: 1 month
 
 Responses are returned as SolarEdge sends them (camelCase dicts); timestamps in responses
 are ISO-8601 strings with the site's UTC offset, parsed with `parse_timestamp`.
@@ -35,7 +36,7 @@ logger = structlog.get_logger(__name__)
 # Largest window per request, by resolution. DAY is documented as "1 month"; 28 days stays
 # inside every calendar month.
 MAX_WINDOW: dict[str, timedelta] = {
-    "QUARTER_HOUR": timedelta(days=7),
+    "QUARTER_HOUR": timedelta(hours=12),
     "HOUR": timedelta(hours=24),
     "DAY": timedelta(days=28),
 }
