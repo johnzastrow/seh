@@ -1024,7 +1024,7 @@ def api_get(
 def sync(ctx: click.Context, full: bool, sites_str: str | None, verbose: bool) -> None:
     """Synchronize data from SolarEdge to the database."""
     from seh.api.client import SolarEdgeClient
-    from seh.config.logging import EmailNotifier, SyncSummary, get_logger
+    from seh.config.logging import EmailNotifier, SyncStats, SyncSummary, get_logger
     from seh.db.engine import create_engine, create_tables
     from seh.sync.orchestrator import SyncOrchestrator
 
@@ -1083,6 +1083,18 @@ def sync(ctx: click.Context, full: bool, sites_str: str | None, verbose: bool) -
             if result.success:
                 success_count += 1
 
+            # The notifier decides success or failure from these per-operation stats.
+            # A site-level failure has an error with no record count, hence the union.
+            for data_type in {**result.records_synced, **result.errors}:
+                stats = SyncStats(
+                    data_type=data_type,
+                    site_id=result.site_id,
+                    records_processed=result.records_synced.get(data_type, 0),
+                )
+                if data_type in result.errors:
+                    stats.add_error(result.errors[data_type])
+                sync_summary.add_stats(stats)
+
             table.add_row(
                 str(result.site_id),
                 result.site_name or "Unknown",
@@ -1092,7 +1104,6 @@ def sync(ctx: click.Context, full: bool, sites_str: str | None, verbose: bool) -
             )
 
         sync_summary.sites_processed = len(results)
-        sync_summary.total_records = total_records
         sync_summary.finish()
 
         console.print(table)
